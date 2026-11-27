@@ -20,7 +20,7 @@ import time
 
 from browser_use import Agent, Browser
 
-from config import SHOP_URL
+from config import SHOP_URL, USE_VISION
 from ollama_llm import build_llm
 
 PRODUCT_NAME = "Wireless Headphones"
@@ -34,7 +34,11 @@ TASK = (
 
 async def main() -> None:
     browser = Browser(kind="chromium", headless=False)
-    agent = Agent(task=TASK, llm=build_llm(), browser=browser)
+    # Vision is the default, so pass use_vision only when it is off:
+    # browser-use 1.0 warns that use_vision=True is ignored, while
+    # use_vision=False is the one value that does anything.
+    agent_kwargs = {} if USE_VISION else {"use_vision": False}
+    agent = Agent(task=TASK, llm=build_llm(), browser=browser, **agent_kwargs)
     started = time.monotonic()
     history = await agent.run(max_steps=30)
     print(f"steps: {history.number_of_steps()}")

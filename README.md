@@ -21,7 +21,12 @@ on the same Mac. That is the whole point of the repo.
 
 A local 8B model on CPU is slower and less reliable than a hosted
 model on multi-step tasks. If a demo misreads a page or loops, that is
-the model, not necessarily the tool. Stagehand vision through Ollama's
+the model, not necessarily the tool. Live result, Nov 27 on the 2017
+iMac: the browser-use vision demos never completed one step. Demo 1
+hit five 300-second per-request timeouts and the 1700-second overall
+cap, 0 steps in 1704 seconds. Every step sends a screenshot to the
+vision model, and on this CPU the model cannot finish one response
+inside 300 seconds. The text-only retry below is unproven. Stagehand vision through Ollama's
 OpenAI-compatible endpoint is unproven: the screenshots reach the
 model, but no one has measured whether it answers Stagehand's
 questions from them yet. Stagehand cannot run headless, so its browser
@@ -48,9 +53,13 @@ cd ..
 Start Ollama and pull the model (6.1 GB, first time only):
 
 ```
-ollama serve
 ollama pull qwen3-vl:8b
 ```
+
+If Ollama already runs at login through the macOS app, it already
+holds port 11434. Running `ollama serve` again then fails with
+address already in use. Skip it and pull directly against the
+running server.
 
 Start ShopDemo in a second terminal:
 
@@ -104,6 +113,23 @@ OLLAMA_MODEL=llama3.1:8b .venv/bin/python browser-use/demo_find_price.py
 OLLAMA_MODEL=llama3.1:8b npm run demo:find-price
 ```
 
+## Text-only retry (browser-use)
+
+If the vision demos time out on a slow CPU, run them text-only. Set
+`OLLAMA_VISION=0` and the agent gets no screenshots, only page text,
+so the prompts shrink to a fraction of their size. Pair it with the
+text model `qwen3:8b`, already pulled on the iMac:
+
+```
+OLLAMA_MODEL=qwen3:8b OLLAMA_VISION=0 .venv/bin/python browser-use/demo_find_price.py
+OLLAMA_MODEL=qwen3:8b OLLAMA_VISION=0 .venv/bin/python browser-use/demo_add_to_cart.py
+```
+
+Vision stays on by default. `OLLAMA_VISION=0` is the only switch;
+the demos pass it through as `use_vision=False` on the agent. This
+is an experiment, not a proven path: the text-only run has not been
+tried live yet.
+
 ## How each tool talks to Ollama
 
 browser-use 1.0 removed `ChatOllama`. The Ollama path is its
@@ -132,9 +158,14 @@ deps from the lockfiles. Skip that step when you already know the
 setup is fine:
 
 ```
-PYTHON=.venv/bin/python ./run_tests.sh
-PYTHON=.venv/bin/python ./run_tests.sh --skip-preflight
+PYTHON=.venv/bin/python bash run_tests.sh
+PYTHON=.venv/bin/python bash run_tests.sh --skip-preflight
 ```
+
+Call it through `bash`: the script lands non-executable on a fresh
+clone, because the GitHub API push drops the exec bit, and
+`./run_tests.sh` fails with permission denied until someone runs
+`chmod +x` on it.
 
 ## Layout
 

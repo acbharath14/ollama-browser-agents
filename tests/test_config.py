@@ -8,13 +8,15 @@ import config
 
 
 def _reload_config(monkeypatch, env):
-    for key in ("OLLAMA_MODEL", "OLLAMA_BASE_URL", "SHOP_URL"):
+    for key in ("OLLAMA_MODEL", "OLLAMA_BASE_URL", "SHOP_URL", "OLLAMA_VISION"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("OLLAMA_MODEL", env.get("OLLAMA_MODEL", "qwen3-vl:8b"))
     if "OLLAMA_BASE_URL" in env:
         monkeypatch.setenv("OLLAMA_BASE_URL", env["OLLAMA_BASE_URL"])
     if "SHOP_URL" in env:
         monkeypatch.setenv("SHOP_URL", env["SHOP_URL"])
+    if "OLLAMA_VISION" in env:
+        monkeypatch.setenv("OLLAMA_VISION", env["OLLAMA_VISION"])
     return importlib.reload(config)
 
 
@@ -28,6 +30,26 @@ def test_default_model_is_qwen3_vl(monkeypatch):
 def test_model_override_is_respected(monkeypatch):
     cfg = _reload_config(monkeypatch, {"OLLAMA_MODEL": "llama3.1:8b"})
     assert cfg.OLLAMA_MODEL == "llama3.1:8b"
+
+
+def test_vision_is_on_by_default(monkeypatch):
+    cfg = _reload_config(monkeypatch, {})
+    assert cfg.USE_VISION is True
+
+
+def test_vision_off_with_zero(monkeypatch):
+    cfg = _reload_config(monkeypatch, {"OLLAMA_VISION": "0"})
+    assert cfg.USE_VISION is False
+
+
+def test_vision_off_with_false(monkeypatch):
+    cfg = _reload_config(monkeypatch, {"OLLAMA_VISION": "false"})
+    assert cfg.USE_VISION is False
+
+
+def test_vision_on_with_one(monkeypatch):
+    cfg = _reload_config(monkeypatch, {"OLLAMA_VISION": "1"})
+    assert cfg.USE_VISION is True
 
 
 def test_no_model_name_hardcoded_in_demo_tasks():

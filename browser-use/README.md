@@ -19,9 +19,13 @@ browser-use looks in.
 Then start the two things the demos need, in two terminals:
 
 ```
-ollama serve
 ollama pull qwen3-vl:8b
 ```
+
+If Ollama already runs at login through the macOS app, it already
+holds port 11434. Running `ollama serve` again then fails with
+address already in use. Skip it and pull directly against the
+running server.
 
 ```
 cd ~/Documents/ai-playwright-framework
@@ -48,6 +52,24 @@ code:
 ```
 OLLAMA_MODEL=llama3.1:8b .venv/bin/python demo_find_price.py
 ```
+
+## Text-only retry
+
+Live result, Nov 27 on the 2017 iMac: the vision demos never
+completed one step. Demo 1 hit five 300-second per-request timeouts
+and the 1700-second overall cap, 0 steps in 1704 seconds. Every step
+sends a screenshot to the vision model, and on this CPU the model
+cannot finish one response inside 300 seconds. To retry text-only,
+set `OLLAMA_VISION=0` and pair it with the text model `qwen3:8b`:
+
+```
+OLLAMA_MODEL=qwen3:8b OLLAMA_VISION=0 .venv/bin/python demo_find_price.py
+OLLAMA_MODEL=qwen3:8b OLLAMA_VISION=0 .venv/bin/python demo_add_to_cart.py
+```
+
+With vision off, no screenshot reaches the model, only page text.
+Vision stays on by default. This retry is unproven: it has not been
+tried live yet.
 
 ## How Ollama connects
 

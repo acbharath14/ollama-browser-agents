@@ -39,6 +39,13 @@ def test_demo_mains_are_coroutines():
     assert asyncio.iscoroutinefunction(demo_add_to_cart.main)
 
 
+def test_demos_pass_the_vision_switch_to_the_agent():
+    for name in ("demo_find_price.py", "demo_add_to_cart.py"):
+        text = (ROOT / "browser-use" / name).read_text(encoding="utf-8")
+        assert "USE_VISION" in text, name
+        assert '"use_vision": False' in text, name
+
+
 def test_demo_modules_import_cleanly():
     # Re-importing must not start a browser or an agent: main only runs
     # under __main__.
