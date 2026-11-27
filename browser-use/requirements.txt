@@ -1,0 +1,4 @@
+# Direct dependency, pinned. The full locked set (60 packages) is in
+# requirements.lock, generated from a real install of this file.
+# Install: python -m pip install -r requirements.txt
+browser-use==1.0.9

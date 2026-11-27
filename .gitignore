@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Env and secrets (never commit these)
+.env
+.env.*
+!.env.example
+auth.json
+
+# Run outputs
+reports/
+*.log
+
+# macOS / editors
+.DS_Store
+.idea/
+.vscode/
