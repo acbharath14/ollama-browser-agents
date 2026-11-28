@@ -63,7 +63,14 @@ async function main(): Promise<void> {
     console.log(`total: ${result.data.total}`);
     console.log(`seconds: ${Math.round((Date.now() - started) / 1000)}`);
   } finally {
+    // stagehand.close() only ends the Stagehand session: it tells
+    // the extension to shut down and releases the browser claim,
+    // which is a flag flip. The Chrome this demo launched stays open,
+    // and its CDP socket keeps Node alive, so the browser handle is
+    // closed here too; without it the script prints its answer and
+    // then never exits.
     await stagehand.close();
+    await browser.close();
   }
 }
 

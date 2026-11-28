@@ -133,6 +133,19 @@ def test_stagehand_default_model_is_the_coder():
     assert '?? "qwen2.5-coder:7b"' in config
 
 
+def test_demos_close_the_browser():
+    # 2026-11-28: the demo printed its answer and then never exited.
+    # stagehand.close() only closes the Stagehand session: it sends
+    # stagehandClose to the extension and releases the browser claim
+    # (a flag flip). It never closes the Chrome that localBrowser
+    # launched, and the open CDP socket keeps Node alive. The demos
+    # now close the browser they launched, after Stagehand.
+    for name in ("demo-find-price.ts", "demo-add-to-cart.ts"):
+        text = (STAGEHAND / "src" / name).read_text(encoding="utf-8")
+        assert "browser.close()" in text, name
+        assert text.index("stagehand.close()") < text.index("browser.close()"), name
+
+
 def test_tsc_no_emit_passes():
     node_modules = STAGEHAND / "node_modules"
     if not node_modules.is_dir():
