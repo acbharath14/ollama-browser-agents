@@ -42,4 +42,4 @@ jobs:
       - name: Run the test suite (no Ollama or Chrome in CI)
         env:
           SKIP_PREFLIGHT: "1"
-        run: ./run_tests.sh
+        run: bash run_tests.sh
