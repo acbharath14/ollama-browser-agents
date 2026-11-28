@@ -127,7 +127,10 @@ async function main(): Promise<void> {
         for (;;) {
           if ((await page.url()).endsWith("/cart")) return;
           if (Date.now() > deadline) {
-            throw new Error("expected the add to redirect to /cart within 10s");
+            const landed = await page.url();
+            throw new Error(
+              `expected the add to redirect to /cart within 10s, ended on ${landed}`,
+            );
           }
           await page.waitForTimeout(200);
         }

@@ -225,6 +225,14 @@ def test_demo_add_to_cart_clicks_add_button_directly():
     text = (STAGEHAND / "src" / "demo-add-to-cart.ts").read_text(encoding="utf-8")
     assert "page.locator('[data-testid=\"add-to-cart\"]').click(" in text
     assert '(await page.url()).endsWith("/cart")' in text
+    # 2026-11-28: the direct click landed but the page never reached
+    # /cart in 10s, and the error did not say where it ended up. The
+    # timeout now names the landing URL, so the next run tells us
+    # which of the shop's endings it hit (/login = session lost,
+    # /products = bad slug or no stock, product page = form never
+    # submitted).
+    assert "ended on ${landed}" in text
+    assert "const landed = await page.url();" in text
     assert "page.waitForTimeout(200)" in text
     assert 'stagehand.act("click the Add to cart button")' not in text
     assert "click the Add to cart button directly" in text
