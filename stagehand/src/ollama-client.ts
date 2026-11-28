@@ -121,11 +121,27 @@ export function ollamaClient(model: string, baseUrl: string): ClientLLM {
       if (wantsJson) {
         body.response_format = { type: "json_object" };
       }
-      const res = await fetch(`${baseUrl}/v1/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const startedAt = Date.now();
+      const payload = JSON.stringify(body);
+      console.error(
+        `[ollama] POST ${baseUrl}/v1/chat/completions bodyBytes=${payload.length}`,
+      );
+      let res: Response;
+      try {
+        res = await fetch(`${baseUrl}/v1/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+        });
+      } catch (error) {
+        const cause =
+          error instanceof Error ? (error.cause ?? error.message) : String(error);
+        console.error(
+          `[ollama] fetch failed after ${Date.now() - startedAt}ms cause=${cause}`,
+        );
+        throw error;
+      }
+      console.error(`[ollama] ${res.status} after ${Date.now() - startedAt}ms`);
       if (!res.ok) {
         const detail = (await res.text()).slice(0, 300);
         throw new Error(`Ollama request failed: ${res.status} ${detail}`);

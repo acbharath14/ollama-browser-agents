@@ -43,6 +43,10 @@ npm run demo:add-to-cart
 Each demo prints its answer and the seconds spent. Type-check the
 code without running a demo with `npm run typecheck`.
 
+The Ollama client logs each model call to stderr as `[ollama] ...`
+with the request size and the elapsed time, so a failed call shows
+how far it got before failing.
+
 ## The model
 
 Both demos read `OLLAMA_MODEL` (default `qwen3-vl:8b`). The fallback

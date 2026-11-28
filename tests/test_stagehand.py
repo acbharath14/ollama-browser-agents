@@ -63,6 +63,20 @@ def test_ollama_client_posts_to_localhost_only():
     assert "127.0.0.1:11434" in config
 
 
+def test_demo_scripts_build_before_running():
+    # node cannot run the .ts sources directly: the "./config.js" imports
+    # only resolve once tsc has emitted dist/. The demo scripts compile
+    # first (2026-11-27: `node src/demo-find-price.ts` died on the iMac
+    # with ERR_MODULE_NOT_FOUND for src/config.js, because noEmit meant
+    # no .js files existed at all).
+    pkg = _package()
+    assert pkg["scripts"]["build"] == "tsc"
+    assert pkg["scripts"]["demo:find-price"] == "npm run build && node dist/demo-find-price.js"
+    assert pkg["scripts"]["demo:add-to-cart"] == "npm run build && node dist/demo-add-to-cart.js"
+    tsconfig = json.loads((STAGEHAND / "tsconfig.json").read_text(encoding="utf-8"))
+    assert tsconfig["compilerOptions"]["outDir"] == "dist"
+
+
 def test_tsc_no_emit_passes():
     node_modules = STAGEHAND / "node_modules"
     if not node_modules.is_dir():
