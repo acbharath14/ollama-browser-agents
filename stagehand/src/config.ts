@@ -5,7 +5,7 @@
  * uses everywhere. The model name is never hardcoded in task code: set
  * OLLAMA_MODEL to swap models without touching a demo.
  */
-export const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "qwen3-vl:8b";
+export const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "qwen2.5-coder:7b";
 export const OLLAMA_BASE_URL =
   process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
 export const OLLAMA_TIMEOUT_MS = Number(

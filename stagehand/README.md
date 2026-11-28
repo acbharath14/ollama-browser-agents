@@ -14,9 +14,14 @@ Then start the three things the demos need. Ollama and ShopDemo in
 two terminals:
 
 ```
-ollama serve
-ollama pull qwen3-vl:8b
+ollama list
+ollama pull qwen2.5-coder:7b
 ```
+
+Only start a server with `ollama serve` in its own terminal if
+`ollama list` cannot reach one: the Ollama app starts at login and
+already holds port 11434, so serving again fails with address
+already in use.
 
 ```
 cd ~/Documents/ai-playwright-framework
@@ -49,9 +54,11 @@ how far it got before failing.
 
 ## The model
 
-Both demos read `OLLAMA_MODEL` (default `qwen3-vl:8b`). The fallback
-is `llama3.1:8b`, text-only. Swap models without touching the demo
-code:
+Both demos read `OLLAMA_MODEL` (default `qwen2.5-coder:7b`). The
+default is the non-thinking coder: on 2026-11-28 it completed demo 1
+in 167 seconds, while qwen3-vl:8b, the thinking vision model, could
+not finish one observe call in 30 minutes. The text-only fallback
+is `llama3.1:8b`. Swap models without touching the demo code:
 
 ```
 OLLAMA_MODEL=llama3.1:8b npm run demo:find-price
@@ -59,14 +66,15 @@ OLLAMA_MODEL=llama3.1:8b npm run demo:find-price
 
 The model calls carry a 30-minute timeout (`OLLAMA_TIMEOUT_MS`,
 in milliseconds). Node's fetch gives up after 300 seconds by
-default, and a thinking model on CPU takes longer than that to
-finish one reply, so the default here is 30 minutes. The client
-also tells Ollama not to think (`think: false`) and gives each call
-a 32,768-token context window, both through Ollama's native chat
-endpoint: the OpenAI-compatible endpoint ignores both settings, and
-on 2026-11-28 an observe call came back 200 with an empty reply
-after 724 seconds because the thinking trace filled the default
-4,096-token window.
+default, so the default here is 30 minutes as a guard for a slow
+machine. The client also tells Ollama not to think (`think: false`)
+and gives each call a 32,768-token context window, both through
+Ollama's native chat endpoint: the OpenAI-compatible endpoint
+ignores both settings. That mattered when the default was the
+thinking model: on 2026-11-28 an observe call with qwen3-vl:8b came
+back 200 with an empty reply after 724 seconds because the thinking
+trace filled the default 4,096-token window, and a later call ran
+the full 30 minutes without answering at all.
 
 ## How Ollama connects
 
@@ -85,7 +93,10 @@ it matters:
 
 - Vision: the screenshots reach the model as base64 entries in the
   message's `images` array, but whether qwen3-vl:8b answers
-  Stagehand's questions from them has not been measured yet.
+  Stagehand's questions from them has not been measured yet, and it
+  could not finish one observe call in 30 minutes, which is why it
+  is not the default. The default coder is text-only, so image
+  parts are not used with it.
 - Structured output: `extract` asks for JSON through native
   `format: "json"` plus the schema in the system prompt. Whether
   the local model returns clean JSON is unproven too. If it answers

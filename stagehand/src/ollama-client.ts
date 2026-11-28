@@ -36,7 +36,9 @@
  * - Vision through this path is unproven. The image parts reach the
  *   model as base64 entries in the message's `images` array, but
  *   whether qwen3-vl:8b answers Stagehand's questions from them has
- *   not been measured.
+ *   not been measured, and it could not finish one observe call in
+ *   30 minutes on 2026-11-28, which is why the default model is
+ *   the text-only qwen2.5-coder:7b (demo 1 in 167s).
  * - Structured output is requested with `format: "json"` plus the
  *   schema inlined in the system prompt. Whether the local model
  *   returns clean JSON for `extract` is unproven too. If it does not,

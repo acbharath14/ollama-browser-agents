@@ -125,6 +125,14 @@ def test_ollama_client_uses_native_chat_with_thinking_off():
     assert "done_reason" in client
 
 
+def test_stagehand_default_model_is_the_coder():
+    # 2026-11-28: qwen3-vl:8b (thinking) could not finish one observe
+    # call in 30 minutes; qwen2.5-coder:7b (no thinking) completed
+    # demo 1 in 167s. The default is the model proven to work.
+    config = (STAGEHAND / "src" / "config.ts").read_text(encoding="utf-8")
+    assert '?? "qwen2.5-coder:7b"' in config
+
+
 def test_tsc_no_emit_passes():
     node_modules = STAGEHAND / "node_modules"
     if not node_modules.is_dir():

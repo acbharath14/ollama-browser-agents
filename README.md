@@ -50,9 +50,11 @@ npm install
 cd ..
 ```
 
-Start Ollama and pull the model (6.1 GB, first time only):
+Start Ollama and pull the models (first time only). Stagehand
+defaults to the coder, browser-use to the vision model:
 
 ```
+ollama pull qwen2.5-coder:7b
 ollama pull qwen3-vl:8b
 ```
 
@@ -88,11 +90,13 @@ browser-use:
 .venv/bin/python browser-use/demo_add_to_cart.py
 ```
 
-Stagehand:
+Stagehand (from the stagehand folder: there is no package.json at the repo root):
 
 ```
+cd stagehand
 npm run demo:find-price
 npm run demo:add-to-cart
+cd ..
 ```
 
 Each demo prints its answer and the seconds it took. The expected
@@ -104,13 +108,15 @@ print the answer and leave the judgement to you; they do not assert.
 
 ## The model
 
-Both sides read `OLLAMA_MODEL` and default to `qwen3-vl:8b`. The
-fallback is `llama3.1:8b`, text-only. Swap models without touching
-any demo code:
+Both sides read `OLLAMA_MODEL`. browser-use defaults to `qwen3-vl:8b`;
+Stagehand defaults to `qwen2.5-coder:7b`, the non-thinking coder that
+completed its demo 1 in 167 seconds on 2026-11-28, after qwen3-vl:8b
+could not finish one observe call in 30 minutes. The fallback is
+`llama3.1:8b`, text-only. Swap models without touching any demo code:
 
 ```
 OLLAMA_MODEL=llama3.1:8b .venv/bin/python browser-use/demo_find_price.py
-OLLAMA_MODEL=llama3.1:8b npm run demo:find-price
+cd stagehand && OLLAMA_MODEL=llama3.1:8b npm run demo:find-price
 ```
 
 ## Text-only retry (browser-use)
