@@ -64,7 +64,7 @@ def test_ollama_up_model_pulled_is_a_note(monkeypatch):
     monkeypatch.setattr(
         preflight.urllib.request,
         "urlopen",
-        lambda *a, **k: _fake_tags_response(["qwen3-vl:8b", "llama3.1:8b"]),
+        lambda *a, **k: _fake_tags_response(["qwen3-coder:30b", "llama3.1:8b"]),
     )
     problems, notes = [], []
     preflight.check_ollama(problems, notes)
@@ -79,7 +79,7 @@ def test_ollama_up_model_missing_is_a_problem(monkeypatch):
     )
     problems, notes = [], []
     preflight.check_ollama(problems, notes)
-    assert len(problems) == 1 and "ollama pull qwen3-vl:8b" in problems[0]
+    assert len(problems) == 1 and "ollama pull qwen3-coder:30b" in problems[0]
 
 
 def test_find_chrome_prefers_the_env_override(monkeypatch, tmp_path):

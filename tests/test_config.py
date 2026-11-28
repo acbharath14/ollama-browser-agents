@@ -10,7 +10,7 @@ import config
 def _reload_config(monkeypatch, env):
     for key in ("OLLAMA_MODEL", "OLLAMA_BASE_URL", "SHOP_URL", "OLLAMA_VISION"):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("OLLAMA_MODEL", env.get("OLLAMA_MODEL", "qwen3-vl:8b"))
+    monkeypatch.setenv("OLLAMA_MODEL", env.get("OLLAMA_MODEL", "qwen3-coder:30b"))
     if "OLLAMA_BASE_URL" in env:
         monkeypatch.setenv("OLLAMA_BASE_URL", env["OLLAMA_BASE_URL"])
     if "SHOP_URL" in env:
@@ -20,9 +20,13 @@ def _reload_config(monkeypatch, env):
     return importlib.reload(config)
 
 
-def test_default_model_is_qwen3_vl(monkeypatch):
+def test_default_model_is_qwen3_coder_30b(monkeypatch):
+    # 2026-11-28: the default switched from qwen3-vl:8b to
+    # qwen3-coder:30b. The vision model never completed a demo (five
+    # 300-second timeouts, 0 steps, Nov 27); the 30B completed demo 1
+    # in 5 steps with Judge success the same day it was pulled.
     cfg = _reload_config(monkeypatch, {})
-    assert cfg.OLLAMA_MODEL == "qwen3-vl:8b"
+    assert cfg.OLLAMA_MODEL == "qwen3-coder:30b"
     assert cfg.OLLAMA_BASE_URL == "http://127.0.0.1:11434"
     assert cfg.SHOP_URL == "http://127.0.0.1:4322"
 
@@ -32,9 +36,13 @@ def test_model_override_is_respected(monkeypatch):
     assert cfg.OLLAMA_MODEL == "llama3.1:8b"
 
 
-def test_vision_is_on_by_default(monkeypatch):
+def test_vision_is_off_by_default(monkeypatch):
+    # 2026-11-28: vision flipped off with the default-model switch.
+    # The default model is text-only; sending it screenshots fails,
+    # so screenshots are opt-in now (OLLAMA_VISION=1 with a vision
+    # model) instead of the default.
     cfg = _reload_config(monkeypatch, {})
-    assert cfg.USE_VISION is True
+    assert cfg.USE_VISION is False
 
 
 def test_vision_off_with_zero(monkeypatch):

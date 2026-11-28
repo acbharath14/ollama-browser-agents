@@ -51,11 +51,11 @@ cd ..
 ```
 
 Start Ollama and pull the models (first time only). Stagehand
-defaults to the coder, browser-use to the vision model:
+defaults to qwen2.5-coder:7b, browser-use to qwen3-coder:30b:
 
 ```
 ollama pull qwen2.5-coder:7b
-ollama pull qwen3-vl:8b
+ollama pull qwen3-coder:30b
 ```
 
 If Ollama already runs at login through the macOS app, it already
@@ -119,7 +119,11 @@ only: `reports/` is gitignored, so nothing is committed.
 
 ## The model
 
-Both sides read `OLLAMA_MODEL`. browser-use defaults to `qwen3-vl:8b`;
+Both sides read `OLLAMA_MODEL`. browser-use defaults to
+`qwen3-coder:30b`, text-only, which completed its demo 1 in 5 steps
+(149 seconds, Judge success) on 2026-11-28, the day it was pulled,
+after qwen3-vl:8b could not finish one step in 1704 seconds and
+qwen2.5-coder:7b and qwen3:8b both failed on code and format;
 Stagehand defaults to `qwen2.5-coder:7b`, the non-thinking coder that
 completed its demo 1 in 167 seconds on 2026-11-28, after qwen3-vl:8b
 could not finish one observe call in 30 minutes. The fallback is
@@ -130,22 +134,23 @@ OLLAMA_MODEL=llama3.1:8b .venv/bin/python browser-use/demo_find_price.py
 cd stagehand && OLLAMA_MODEL=llama3.1:8b npm run demo:find-price
 ```
 
-## Text-only retry (browser-use)
+## Vision (browser-use, opt-in)
 
-If the vision demos time out on a slow CPU, run them text-only. Set
-`OLLAMA_VISION=0` and the agent gets no screenshots, only page text,
-so the prompts shrink to a fraction of their size. Pair it with the
-text model `qwen3:8b`, already pulled on the iMac:
+Vision is off by default: the default model is text-only, and
+sending it screenshots fails. To try vision, pair a vision model
+with the switch:
 
 ```
-OLLAMA_MODEL=qwen3:8b OLLAMA_VISION=0 .venv/bin/python browser-use/demo_find_price.py
-OLLAMA_MODEL=qwen3:8b OLLAMA_VISION=0 .venv/bin/python browser-use/demo_add_to_cart.py
+OLLAMA_MODEL=qwen3-vl:8b OLLAMA_VISION=1 .venv/bin/python browser-use/demo_find_price.py
 ```
 
-Vision stays on by default. `OLLAMA_VISION=0` is the only switch;
-the demos pass it through as `use_vision=False` on the agent. This
-is an experiment, not a proven path: the text-only run has not been
-tried live yet.
+On this CPU the vision demos never completed one step: five
+300-second per-request timeouts and the 1700-second overall cap,
+0 steps in 1704 seconds on Nov 27. The text-only runs that were
+tried before the switch also failed: qwen2.5-coder:7b answered in
+the old 0.x action-plan format instead of REPL code, and qwen3:8b
+wrote the format right but kept breaking on the same JavaScript
+selector.
 
 ## How each tool talks to Ollama
 

@@ -19,7 +19,7 @@ browser-use looks in.
 Then start the two things the demos need, in two terminals:
 
 ```
-ollama pull qwen3-vl:8b
+ollama pull qwen3-coder:30b
 ```
 
 If Ollama already runs at login through the macOS app, it already
@@ -45,31 +45,32 @@ so you can watch the agent work.
 
 ## The model
 
-Both demos read `OLLAMA_MODEL` (default `qwen3-vl:8b`). The fallback
-is `llama3.1:8b`, text-only. Swap models without touching the demo
+Both demos read `OLLAMA_MODEL` (default `qwen3-coder:30b`), text-only
+by default: no screenshot reaches the model. The fallback is
+`llama3.1:8b`, text-only. Swap models without touching the demo
 code:
 
 ```
 OLLAMA_MODEL=llama3.1:8b .venv/bin/python demo_find_price.py
 ```
 
-## Text-only retry
+The default switched on 2026-11-28 from `qwen3-vl:8b`, after the
+30B completed demo 1 in 5 steps with Judge success the day it was
+pulled. The vision model never completed a demo: on Nov 27 it hit
+five 300-second per-request timeouts and the 1700-second overall
+cap, 0 steps in 1704 seconds.
 
-Live result, Nov 27 on the 2017 iMac: the vision demos never
-completed one step. Demo 1 hit five 300-second per-request timeouts
-and the 1700-second overall cap, 0 steps in 1704 seconds. Every step
-sends a screenshot to the vision model, and on this CPU the model
-cannot finish one response inside 300 seconds. To retry text-only,
-set `OLLAMA_VISION=0` and pair it with the text model `qwen3:8b`:
+## Vision (opt-in)
+
+Vision is off by default because the default model is text-only.
+To try it, pair a vision model with the switch:
 
 ```
-OLLAMA_MODEL=qwen3:8b OLLAMA_VISION=0 .venv/bin/python demo_find_price.py
-OLLAMA_MODEL=qwen3:8b OLLAMA_VISION=0 .venv/bin/python demo_add_to_cart.py
+OLLAMA_MODEL=qwen3-vl:8b OLLAMA_VISION=1 .venv/bin/python demo_find_price.py
 ```
 
-With vision off, no screenshot reaches the model, only page text.
-Vision stays on by default. This retry is unproven: it has not been
-tried live yet.
+With vision on, every step sends a screenshot to the model. On
+this CPU that never finished one response inside 300 seconds.
 
 ## How Ollama connects
 
