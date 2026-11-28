@@ -60,7 +60,13 @@ OLLAMA_MODEL=llama3.1:8b npm run demo:find-price
 The model calls carry a 30-minute timeout (`OLLAMA_TIMEOUT_MS`,
 in milliseconds). Node's fetch gives up after 300 seconds by
 default, and a thinking model on CPU takes longer than that to
-finish one reply, so the default here is 30 minutes.
+finish one reply, so the default here is 30 minutes. The client
+also tells Ollama not to think (`think: false`) and gives each call
+a 32,768-token context window, both through Ollama's native chat
+endpoint: the OpenAI-compatible endpoint ignores both settings, and
+on 2026-11-28 an observe call came back 200 with an empty reply
+after 724 seconds because the thinking trace filled the default
+4,096-token window.
 
 ## How Ollama connects
 
@@ -69,21 +75,22 @@ takes five hosted providers only, with an API key and no base URL
 field. The Ollama path is the custom client: `model: { generate }`,
 a function you hand Stagehand. `src/ollama-client.ts` is that
 function. It translates Stagehand's messages (text parts and
-screenshot image parts) into OpenAI chat messages and posts them to
-Ollama's own OpenAI-compatible endpoint at
-`http://localhost:11434/v1/chat/completions`.
+screenshot image parts) into Ollama's native chat format and posts
+them to Ollama's native endpoint at
+`http://localhost:11434/api/chat`, with thinking off and a
+32,768-token context window.
 
 Two things about that path are unproven, and the code says so where
 it matters:
 
-- Vision: the screenshots reach the model as image parts, but
-  whether qwen3-vl:8b answers Stagehand's questions from them has
-  not been measured yet.
-- Structured output: `extract` asks for JSON through
-  `response_format: json_object` plus the schema in the system
-  prompt. Whether the local model returns clean JSON is unproven
-  too. If it answers in prose instead, the demo fails loudly
-  instead of returning a guess.
+- Vision: the screenshots reach the model as base64 entries in the
+  message's `images` array, but whether qwen3-vl:8b answers
+  Stagehand's questions from them has not been measured yet.
+- Structured output: `extract` asks for JSON through native
+  `format: "json"` plus the schema in the system prompt. Whether
+  the local model returns clean JSON is unproven too. If it answers
+  in prose instead, the demo fails loudly instead of returning a
+  guess.
 
 ## Expected answers
 

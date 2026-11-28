@@ -14,21 +14,33 @@
  * progress. What it expects back: `{ role: "assistant", content:
  * [parts] }`, where a part is text, image, tool_use, or tool_result.
  *
- * What this client does: it translates those parts into OpenAI chat
- * messages and posts them to Ollama's own OpenAI-compatible endpoint
- * at http://localhost:11434/v1/chat/completions. Nothing here talks
- * to a hosted API and no API key exists anywhere.
+ * What this client does: it translates those parts into Ollama's
+ * native chat messages and posts them to Ollama's own native endpoint
+ * at http://localhost:11434/api/chat. Nothing here talks to a hosted
+ * API and no API key exists anywhere.
+ *
+ * Why the native endpoint, not the OpenAI-compatible one: the
+ * OpenAI-compatible endpoint is partial compatibility. It ignores
+ * the `think` flag and the `options.num_ctx` setting, so a thinking model
+ * thinks on every call and the context window stays at the server
+ * default (4096 tokens on a CPU-only machine). On 2026-11-28 the
+ * observe call came back HTTP 200 after 724s with an empty reply:
+ * the thinking trace filled the window before any answer was
+ * produced. The native endpoint honours both: `think: false` makes
+ * the model answer directly, and `options.num_ctx: 32768` gives a
+ * long page room. Structured output is requested with native
+ * `format: "json"` plus the schema inlined in the system prompt.
  *
  * Honest limits, stated here and in the README because they decide
  * whether the demos work:
  * - Vision through this path is unproven. The image parts reach the
- *   model as data-URI image_url entries, but whether qwen3-vl:8b
- *   answers Stagehand's questions from them has not been measured.
- * - Structured output is requested with `response_format:
- *   json_object` plus the schema inlined in the system prompt.
- *   Whether the local model returns clean JSON for `extract` is
- *   unproven too. If it does not, `extract` fails loudly instead of
- *   returning a guess.
+ *   model as base64 entries in the message's `images` array, but
+ *   whether qwen3-vl:8b answers Stagehand's questions from them has
+ *   not been measured.
+ * - Structured output is requested with `format: "json"` plus the
+ *   schema inlined in the system prompt. Whether the local model
+ *   returns clean JSON for `extract` is unproven too. If it does not,
+ *   `extract` fails loudly instead of returning a guess.
  */
 import { Agent, fetch, type Response } from "undici";
 import type { ClientLLM } from "@browserbasehq/stagehand";
@@ -41,51 +53,43 @@ type JsonValue =
   | null
   | JsonValue[]
   | { [key: string]: JsonValue };
-type OpenAIMessage = {
+type NativeMessage = {
   role: "user" | "assistant" | "system";
-  content: string | OpenAIContentPart[];
+  content: string;
+  images?: string[];
 };
 
-type OpenAIContentPart =
-  | { type: "text"; text: string }
-  | { type: "image_url"; image_url: { url: string } };
-
-function toOpenAIContent(
+function toNativeMessage(
+  role: "user" | "assistant" | "system",
   parts: GenerateRequest["messages"][number]["content"],
-): OpenAIContentPart[] {
-  const out: OpenAIContentPart[] = [];
+): NativeMessage {
+  const texts: string[] = [];
+  const images: string[] = [];
   const list = Array.isArray(parts) ? parts : [parts];
   for (const part of list) {
     if (part.type === "text") {
-      out.push({ type: "text", text: part.text });
+      texts.push(part.text);
     } else if (part.type === "image") {
-      out.push({
-        type: "image_url",
-        image_url: { url: `data:${part.mimeType};base64,${part.data}` },
-      });
+      images.push(part.data);
     } else if (part.type === "tool_result") {
       for (const inner of part.content) {
         if (inner.type === "text") {
-          out.push({ type: "text", text: inner.text });
+          texts.push(inner.text);
         } else {
-          out.push({
-            type: "image_url",
-            image_url: {
-              url: `data:${inner.mimeType};base64,${inner.data}`,
-            },
-          });
+          images.push(inner.data);
         }
       }
     } else {
       // tool_use: this client does not execute tools. The call is
       // reported back as text and the model answers in plain text.
-      out.push({
-        type: "text",
-        text: `[tool call requested: ${part.name}]`,
-      });
+      texts.push(`[tool call requested: ${part.name}]`);
     }
   }
-  return out;
+  const message: NativeMessage = { role, content: texts.join("\n") };
+  if (images.length > 0) {
+    message.images = images;
+  }
+  return message;
 }
 
 export function ollamaClient(
@@ -97,7 +101,9 @@ export function ollamaClient(
   // default (undici headersTimeout). A thinking model on CPU takes
   // longer than that to finish before Ollama sends anything back, so
   // the call must carry a longer timeout or it dies at exactly 300s
-  // with HeadersTimeoutError. 30 minutes by default.
+  // with HeadersTimeoutError. 30 minutes by default. (With think:
+  // false below, calls should be far quicker than that; the long
+  // timeout stays as a guard for a slow machine.)
   const dispatcher = new Agent({
     headersTimeout: timeoutMs,
     bodyTimeout: timeoutMs,
@@ -116,33 +122,34 @@ export function ollamaClient(
             JSON.stringify(responseFormat.schema),
         );
       }
-      const messages: OpenAIMessage[] = [];
+      const messages: NativeMessage[] = [];
       if (systemParts.length > 0) {
         messages.push({ role: "system", content: systemParts.join("\n\n") });
       }
       for (const message of request.messages) {
-        messages.push({
-          role: message.role,
-          content: toOpenAIContent(message.content),
-        });
+        messages.push(toNativeMessage(message.role, message.content));
       }
       const body: Record<string, unknown> = {
         model,
         messages,
-        temperature: request.temperature ?? 0,
         stream: false,
+        think: false,
+        options: {
+          temperature: request.temperature ?? 0,
+          num_ctx: 32768,
+        },
       };
       if (wantsJson) {
-        body.response_format = { type: "json_object" };
+        body.format = "json";
       }
       const startedAt = Date.now();
       const payload = JSON.stringify(body);
       console.error(
-        `[ollama] POST ${baseUrl}/v1/chat/completions bodyBytes=${payload.length}`,
+        `[ollama] POST ${baseUrl}/api/chat bodyBytes=${payload.length}`,
       );
       let res: Response;
       try {
-        res = await fetch(`${baseUrl}/v1/chat/completions`, {
+        res = await fetch(`${baseUrl}/api/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: payload,
@@ -162,11 +169,18 @@ export function ollamaClient(
         throw new Error(`Ollama request failed: ${res.status} ${detail}`);
       }
       const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string | null } }>;
+        message?: { content?: string | null };
+        done_reason?: string;
+        eval_count?: number;
       };
-      const text = data.choices?.[0]?.message?.content ?? "";
+      console.error(
+        `[ollama] done_reason=${data.done_reason ?? "?"} eval_count=${data.eval_count ?? "?"}`,
+      );
+      const text = data.message?.content ?? "";
       if (!text) {
-        throw new Error("Ollama returned an empty reply");
+        throw new Error(
+          `Ollama returned an empty reply (done_reason=${data.done_reason ?? "unknown"})`,
+        );
       }
       if (wantsJson) {
         // Stagehand asked for structured output: the reply must carry

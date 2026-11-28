@@ -141,13 +141,14 @@ Stagehand 4.5 has no `llmClient` option and no built-in Ollama
 support. Its built-in model takes five hosted providers only, with an
 API key and no base URL field. The Ollama path is a custom client: a
 `generate` function handed to Stagehand, which posts the messages to
-`http://localhost:11434/v1/chat/completions`. See
-`stagehand/src/ollama-client.ts`. That function is also where the two
-unproven bits live: screenshots are sent as image parts, and
-`extract` asks for JSON through `response_format: json_object` plus
-the schema in the system prompt. If the model answers a structured
-request in prose instead, the demo fails loudly rather than returning
-a guess.
+Ollama's native chat endpoint at `http://localhost:11434/api/chat`,
+with thinking off (`think: false`) and a 32,768-token context
+window. See `stagehand/src/ollama-client.ts`. That function is also
+where the two unproven bits live: screenshots are sent as base64
+image entries, and `extract` asks for JSON through native
+`format: "json"` plus the schema in the system prompt. If the model
+answers a structured request in prose instead, the demo fails loudly
+rather than returning a guess.
 
 ## Tests
 

@@ -56,7 +56,10 @@ def test_no_model_name_hardcoded_in_stagehand_demos():
 
 def test_ollama_client_posts_to_localhost_only():
     text = (STAGEHAND / "src" / "ollama-client.ts").read_text(encoding="utf-8")
-    assert "/v1/chat/completions" in text
+    # Native Ollama chat endpoint since 2026-11-28: /v1/chat/completions
+    # ignores the think flag and num_ctx, so the client must not use it.
+    assert "/api/chat" in text
+    assert "/v1/chat/completions" not in text
     assert "localhost:11434" in text
     assert "api.openai.com" not in text
     # No credential is sent: Ollama on localhost needs no auth.
@@ -100,6 +103,26 @@ def test_ollama_client_carries_a_long_timeout():
     for demo in ("demo-find-price.ts", "demo-add-to-cart.ts"):
         src = (STAGEHAND / "src" / demo).read_text(encoding="utf-8")
         assert "OLLAMA_TIMEOUT_MS" in src
+
+
+def test_ollama_client_uses_native_chat_with_thinking_off():
+    # 2026-11-28: the observe call came back HTTP 200 after 724s with
+    # an empty reply. The client had posted to /v1/chat/completions,
+    # which ignores the think flag and num_ctx, so the thinking model
+    # thought on every call inside the server-default 4096-token
+    # window and the trace filled it before any answer was produced.
+    # The native /api/chat endpoint honours both, so the client must
+    # post there with think off and a 32,768-token context, ask for
+    # JSON with native format, and log done_reason so the next empty
+    # reply says why it stopped.
+    client = (STAGEHAND / "src" / "ollama-client.ts").read_text(encoding="utf-8")
+    assert "/api/chat" in client
+    assert "think: false" in client
+    assert "num_ctx: 32768" in client
+    assert 'body.format = "json"' in client
+    assert "NativeMessage" in client
+    assert "images" in client
+    assert "done_reason" in client
 
 
 def test_tsc_no_emit_passes():
