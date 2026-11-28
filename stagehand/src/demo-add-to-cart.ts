@@ -1,9 +1,17 @@
 /**
  * Demo 2 (Stagehand): add a product to the cart and report the total.
  *
- * Logs in to ShopDemo, adds the product named Wireless Headphones to
- * the cart with `act`, opens the cart, and reads the totals with
- * `extract`. That is the whole demo: login, one add, one readout.
+ * Logs in to ShopDemo with `act`, adds the product named Wireless
+ * Headphones to the cart with a direct click on the Add to cart
+ * button, opens the cart, and reads the totals with `extract`. That
+ * is the whole demo: login, one add, one readout.
+ *
+ * The add is a direct click, not a model act: the model act missed
+ * the button three times, reporting done while the cart count stayed
+ * 0, and the verify run named it ("expected cart count 1 after
+ * adding, saw 0"). The button is a plain form submit with a stable
+ * test id, so Playwright clicks it directly. Login, observation,
+ * and extraction still run through the model.
  *
  * The login uses the public ShopDemo demo account (demo@shop.test /
  * demo123), which the ShopDemo login page itself shows. It is not a
@@ -101,8 +109,29 @@ async function main(): Promise<void> {
     await timeStep(steps, "navigate", `Open ${SHOP_URL}/products/wireless-headphones`, () =>
       page.goto(`${SHOP_URL}/products/wireless-headphones`),
     );
-    await timeStep(steps, "act", "click the Add to cart button", () =>
-      stagehand.act("click the Add to cart button"),
+    // The model act missed this button three times: it reported done
+    // while the cart count stayed 0. The button is a plain form submit
+    // with a stable test id, so click it directly instead of asking
+    // the model. The submit posts to /cart/add and the shop redirects
+    // to /cart, so wait for that redirect to land before the cart
+    // check runs; the click alone does not prove the form went
+    // through. Stagehand's Page has no waitForURL, so the redirect
+    // is polled for against a deadline, never a fixed sleep.
+    await timeStep(
+      steps,
+      "act",
+      "click the Add to cart button directly (data-testid=add-to-cart)",
+      async () => {
+        await page.locator('[data-testid="add-to-cart"]').click({ timeout: 10000 });
+        const deadline = Date.now() + 10000;
+        for (;;) {
+          if ((await page.url()).endsWith("/cart")) return;
+          if (Date.now() > deadline) {
+            throw new Error("expected the add to redirect to /cart within 10s");
+          }
+          await page.waitForTimeout(200);
+        }
+      },
     );
     // Same problem one step later: an act that reports done does not
     // prove the item is in the cart. Ask the shop directly, from the

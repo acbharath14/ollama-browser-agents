@@ -207,10 +207,31 @@ def test_demo_add_to_cart_verifies_login_and_cart():
     assert "demo@shop.test" in text
     login_act = text.index("click the Log in button")
     login_verify = text.index("user-email")
-    add_act = text.index("click the Add to cart button")
+    add_act = text.index("click the Add to cart button directly")
     cart_verify = text.index("/api/cart-count")
     extract = text.index("stagehand.extract(")
     assert login_act < login_verify < add_act < cart_verify < extract
+
+
+def test_demo_add_to_cart_clicks_add_button_directly():
+    # 2026-11-28: the model act missed the Add to cart button three
+    # times, reporting done while the cart count stayed 0, and the
+    # verify run named it ("expected cart count 1 after adding, saw
+    # 0"). The button is a plain form submit with a stable test id,
+    # so the demo clicks it directly with Playwright instead of
+    # asking the model. The submit posts to /cart/add and the shop
+    # redirects to /cart, so the click waits for that navigation
+    # before the cart-count check runs.
+    text = (STAGEHAND / "src" / "demo-add-to-cart.ts").read_text(encoding="utf-8")
+    assert "page.locator('[data-testid=\"add-to-cart\"]').click(" in text
+    assert '(await page.url()).endsWith("/cart")' in text
+    assert "page.waitForTimeout(200)" in text
+    assert 'stagehand.act("click the Add to cart button")' not in text
+    assert "click the Add to cart button directly" in text
+    add_click = text.index("add-to-cart")
+    cart_verify = text.index("/api/cart-count")
+    extract = text.index("stagehand.extract(")
+    assert add_click < cart_verify < extract
 
 
 def test_failed_verify_step_renders_in_the_report(tmp_path):

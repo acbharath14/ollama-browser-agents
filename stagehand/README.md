@@ -119,6 +119,13 @@ the page, not model calls, and both appear as verify steps in the
 report. A failed check stops the run before the extract, and the
 report records it as an error naming the check.
 
+The add itself is a direct Playwright click on the Add to cart
+button, not a model act: the model act missed the button three times,
+reporting done while the cart count stayed 0. The button is a plain
+form submit with a stable test id, so the demo clicks it directly and
+waits for the redirect to the cart. The login typing, observation,
+and extraction still run through the model.
+
 ## Reports
 
 Every demo run writes one HTML report under `reports/` at the repo
