@@ -20,6 +20,14 @@
  * $79.99. The script prints what `extract` returns; it does not
  * assert.
  *
+ * The demo does not trust the model for the two steps that decide
+ * the result: after login it checks the nav shows the demo account
+ * email, and after the add it checks the cart count is 1. Both are
+ * deterministic reads of the page, not model calls, and both appear
+ * as verify steps in the report. A failed check stops the run before
+ * the extract, and the report records it as an error naming the
+ * check that failed.
+ *
  * Run from the stagehand directory, with ShopDemo, Ollama, and Chrome:
  *   npm run demo:add-to-cart
  */
@@ -27,7 +35,7 @@ import { Stagehand, localBrowser } from "@browserbasehq/stagehand";
 import { z } from "zod";
 import { CHROME_PATH, OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_TIMEOUT_MS, SHOP_URL } from "./config.js";
 import { ollamaClient } from "./ollama-client.js";
-import { timeStep, writeReport, type ReportStep } from "./report.js";
+import { timeStep, verifyStep, writeReport, type ReportStep } from "./report.js";
 
 const cartSchema = z.object({
   subtotal: z.string().describe("The cart subtotal, exactly as shown, for example $79.99"),
@@ -66,12 +74,50 @@ async function main(): Promise<void> {
     await timeStep(steps, "act", "click the Log in button", () =>
       stagehand.act("click the Log in button"),
     );
+    // The cart is per-session: a login that did not take leaves the
+    // demo on the login page with an empty cart, and the extract
+    // would then report nothing. Check the login worked before going
+    // on: ShopDemo shows the account email in the nav only when
+    // logged in.
+    await verifyStep(
+      steps,
+      "login took effect (user email shown in the nav)",
+      async () => {
+        const email = await page
+          .locator('[data-testid="user-email"]')
+          .textContent({ timeout: 5000 })
+          .catch(() => null);
+        const shown = (email ?? "").trim();
+        if (shown !== "demo@shop.test") {
+          throw new Error(
+            `expected the nav to show demo@shop.test after login, saw ${
+              shown ? JSON.stringify(shown) : "no user email (not logged in)"
+            }`,
+          );
+        }
+        return "nav shows demo@shop.test";
+      },
+    );
     await timeStep(steps, "navigate", `Open ${SHOP_URL}/products/wireless-headphones`, () =>
       page.goto(`${SHOP_URL}/products/wireless-headphones`),
     );
     await timeStep(steps, "act", "click the Add to cart button", () =>
       stagehand.act("click the Add to cart button"),
     );
+    // Same problem one step later: an act that reports done does not
+    // prove the item is in the cart. Ask the shop directly, from the
+    // page context, before opening the cart and extracting.
+    await verifyStep(steps, "cart holds 1 item after adding", async () => {
+      const count = await page.evaluate(async () => {
+        const res = await fetch("/api/cart-count");
+        const data = (await res.json()) as { count: number };
+        return data.count;
+      });
+      if (count !== 1) {
+        throw new Error(`expected cart count 1 after adding, saw ${count}`);
+      }
+      return "cart count is 1";
+    });
     await timeStep(steps, "navigate", `Open ${SHOP_URL}/cart`, () =>
       page.goto(`${SHOP_URL}/cart`),
     );

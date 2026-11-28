@@ -112,13 +112,20 @@ $79.99. If a demo reports something else, the model misread the
 page. The scripts print the answer and leave the judgement to you;
 they do not assert.
 
+Demo 2 also verifies its own steps instead of trusting the model:
+after login it checks the nav shows the demo account email, and
+after the add it checks the cart count is 1. Both are plain reads of
+the page, not model calls, and both appear as verify steps in the
+report. A failed check stops the run before the extract, and the
+report records it as an error naming the check.
+
 ## Reports
 
 Every demo run writes one HTML report under `reports/` at the repo
 root, named `stagehand-<demo>-<timestamp>.html`. Open it in a
 browser. It holds the demo name, the model, the start and finish
 times, the expected answer next to the reported one, one row per step
-(navigate, observe, act, extract) with its time, and an outcome
+(navigate, observe, act, verify, extract) with its time, and an outcome
 banner: matched, mismatched, or error. An extract step shows as
 incomplete when its fields come back blank, so an empty cart reads as
 an incomplete extract instead of empty values. The report records the

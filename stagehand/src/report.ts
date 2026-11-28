@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export type ReportOutcome = "matched" | "mismatched" | "error";
-export type ReportStepStatus = "ok" | "incomplete" | "error";
+export type ReportStepStatus = "ok" | "incomplete" | "error" | "failed";
 
 export interface ReportStep {
   kind: string;
@@ -97,6 +97,7 @@ th { background: #f3f4f6; }
 .status-ok { color: #166534; font-weight: 600; }
 .status-incomplete { color: #92400e; font-weight: 600; }
 .status-error { color: #991b1b; font-weight: 600; }
+.status-failed { color: #991b1b; font-weight: 600; }
 dl { display: grid; grid-template-columns: 10rem 1fr; row-gap: 0.25rem; }
 dt { font-weight: 600; }
 dd { margin: 0; }
@@ -208,6 +209,42 @@ export async function timeStep<T>(
       seconds: (Date.now() - start) / 1000,
       status: "error",
       note: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+}
+
+/**
+ * Run one deterministic verification and record it as a report step.
+ * A passing check is recorded with status "ok" and the note the check
+ * returns; a failing check is recorded with status "failed" and a note
+ * naming what was expected versus what was seen, then the error is
+ * thrown so the demo stops before the next step. Verification never
+ * calls the model: it reads the page the demo already holds.
+ */
+export async function verifyStep(
+  steps: ReportStep[],
+  instruction: string,
+  fn: () => Promise<string | void>,
+): Promise<void> {
+  const start = Date.now();
+  try {
+    const note = await fn();
+    steps.push({
+      kind: "verify",
+      instruction,
+      seconds: (Date.now() - start) / 1000,
+      status: "ok",
+      ...(note ? { note } : {}),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    steps.push({
+      kind: "verify",
+      instruction,
+      seconds: (Date.now() - start) / 1000,
+      status: "failed",
+      note: message,
     });
     throw error;
   }

@@ -179,6 +179,101 @@ def test_demos_write_a_report():
         assert "could not write run report" in text, name
 
 
+def test_report_builder_has_failed_verify_status():
+    # A failed verification is a fourth step status, distinct from
+    # "error": the run stopped at a check the demo itself ran, not at
+    # a thrown exception from a timed step. The note names what was
+    # expected versus what was seen.
+    text = (STAGEHAND / "src" / "report.ts").read_text(encoding="utf-8")
+    assert '"failed"' in text
+    assert ".status-failed" in text
+    assert "export async function verifyStep" in text
+    assert 'kind: "verify"' in text
+
+
+def test_demo_add_to_cart_verifies_login_and_cart():
+    # 2026-11-28: demo 2 came back with an empty cart twice, and the
+    # extract ran inside the demo's own session, so the cart was empty
+    # there too. The act steps report done when the model finishes the
+    # action, not when the page proves it worked, so the demo now
+    # checks both steps itself before it ever extracts: the login
+    # (user email in the nav) and the add (cart count 1, read from
+    # the shop's own count endpoint, not the nav text, which the page
+    # fills in asynchronously).
+    text = (STAGEHAND / "src" / "demo-add-to-cart.ts").read_text(encoding="utf-8")
+    assert "verifyStep(" in text
+    assert 'data-testid="user-email"' in text
+    assert '"/api/cart-count"' in text
+    assert "demo@shop.test" in text
+    login_act = text.index("click the Log in button")
+    login_verify = text.index("user-email")
+    add_act = text.index("click the Add to cart button")
+    cart_verify = text.index("/api/cart-count")
+    extract = text.index("stagehand.extract(")
+    assert login_act < login_verify < add_act < cart_verify < extract
+
+
+def test_failed_verify_step_renders_in_the_report(tmp_path):
+    # Fake run data: the login act finished, the login check failed.
+    # The report must show the failed verify step with its note, not
+    # just an error banner.
+    node_modules = STAGEHAND / "node_modules"
+    if not node_modules.is_dir():
+        pytest.skip("stagehand deps not installed (run: cd stagehand && npm install)")
+    tsc = node_modules / ".bin" / "tsc"
+    outdir = tmp_path / "report-dist"
+    # Compile with the project's own tsconfig (so @types/node loads)
+    # into a temp dir, not dist/.
+    compiled = subprocess.run(
+        [
+            str(tsc),
+            "-p",
+            str(STAGEHAND / "tsconfig.json"),
+            "--outDir",
+            str(outdir),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert compiled.returncode == 0, compiled.stdout + compiled.stderr
+    script = tmp_path / "render.mjs"
+    script.write_text(
+        "import { buildReportHtml } from \"./report-dist/report.js\";\n"
+        "const html = buildReportHtml({\n"
+        "  tool: \"stagehand\",\n"
+        "  demo: \"demo-add-to-cart\",\n"
+        "  demoName: \"Demo 2: add a product to the cart and report the total\",\n"
+        "  model: \"qwen2.5-coder:7b\",\n"
+        "  startedUtc: new Date(\"2026-11-28T20:00:00Z\"),\n"
+        "  finishedUtc: new Date(\"2026-11-28T20:03:36Z\"),\n"
+        "  answers: [\n"
+        "    { label: \"subtotal\", expected: \"$79.99\", actual: \"\" },\n"
+        "    { label: \"shipping\", expected: \"$0.00\", actual: \"\" },\n"
+        "    { label: \"total\", expected: \"$79.99\", actual: \"\" },\n"
+        "  ],\n"
+        "  outcome: \"error\",\n"
+        "  steps: [\n"
+        "    { kind: \"act\", instruction: \"click the Log in button\", seconds: 38.9, status: \"ok\" },\n"
+        "    { kind: \"verify\", instruction: \"login took effect (user email shown in the nav)\", seconds: 0.4, status: \"failed\", note: \"expected the nav to show demo@shop.test after login, saw no user email (not logged in)\" },\n"
+        "  ],\n"
+        "  error: \"expected the nav to show demo@shop.test after login, saw no user email (not logged in)\",\n"
+        "});\n"
+        "process.stdout.write(html);\n",
+        encoding="utf-8",
+    )
+    rendered = subprocess.run(
+        ["node", str(script)], capture_output=True, text=True, timeout=60
+    )
+    assert rendered.returncode == 0, rendered.stderr
+    html = rendered.stdout
+    assert "status-failed" in html
+    assert ">verify<" in html
+    assert "login took effect (user email shown in the nav)" in html
+    assert "saw no user email (not logged in)" in html
+    assert "(not extracted)" in html
+
+
 def test_tsc_no_emit_passes():
     node_modules = STAGEHAND / "node_modules"
     if not node_modules.is_dir():
