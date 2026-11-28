@@ -57,6 +57,11 @@ code:
 OLLAMA_MODEL=llama3.1:8b npm run demo:find-price
 ```
 
+The model calls carry a 30-minute timeout (`OLLAMA_TIMEOUT_MS`,
+in milliseconds). Node's fetch gives up after 300 seconds by
+default, and a thinking model on CPU takes longer than that to
+finish one reply, so the default here is 30 minutes.
+
 ## How Ollama connects
 
 Stagehand 4.5 has no built-in Ollama option. Its built-in `model`

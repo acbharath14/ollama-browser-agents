@@ -20,7 +20,7 @@
  */
 import { Stagehand, localBrowser } from "@browserbasehq/stagehand";
 import { z } from "zod";
-import { CHROME_PATH, OLLAMA_BASE_URL, OLLAMA_MODEL, SHOP_URL } from "./config.js";
+import { CHROME_PATH, OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_TIMEOUT_MS, SHOP_URL } from "./config.js";
 import { ollamaClient } from "./ollama-client.js";
 
 const priceSchema = z.object({
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   });
   const stagehand = await Stagehand.create({
     browser,
-    model: ollamaClient(OLLAMA_MODEL, OLLAMA_BASE_URL),
+    model: ollamaClient(OLLAMA_MODEL, OLLAMA_BASE_URL, OLLAMA_TIMEOUT_MS),
   });
   try {
     const page = await stagehand.browser.context.newPage();

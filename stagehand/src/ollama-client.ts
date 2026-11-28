@@ -30,6 +30,7 @@
  *   unproven too. If it does not, `extract` fails loudly instead of
  *   returning a guess.
  */
+import { Agent, fetch, type Response } from "undici";
 import type { ClientLLM } from "@browserbasehq/stagehand";
 
 type GenerateRequest = Parameters<ClientLLM["generate"]>[0];
@@ -87,7 +88,20 @@ function toOpenAIContent(
   return out;
 }
 
-export function ollamaClient(model: string, baseUrl: string): ClientLLM {
+export function ollamaClient(
+  model: string,
+  baseUrl: string,
+  timeoutMs: number = 30 * 60 * 1000,
+): ClientLLM {
+  // Node's fetch gives up waiting for response headers after 300s by
+  // default (undici headersTimeout). A thinking model on CPU takes
+  // longer than that to finish before Ollama sends anything back, so
+  // the call must carry a longer timeout or it dies at exactly 300s
+  // with HeadersTimeoutError. 30 minutes by default.
+  const dispatcher = new Agent({
+    headersTimeout: timeoutMs,
+    bodyTimeout: timeoutMs,
+  });
   return {
     generate: async (request: GenerateRequest) => {
       const systemParts: string[] = [];
@@ -132,6 +146,7 @@ export function ollamaClient(model: string, baseUrl: string): ClientLLM {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: payload,
+          dispatcher,
         });
       } catch (error) {
         const cause =

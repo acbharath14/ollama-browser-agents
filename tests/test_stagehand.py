@@ -19,6 +19,7 @@ def test_stagehand_pinned_to_4_5_0():
     pkg = _package()
     assert pkg["dependencies"]["@browserbasehq/stagehand"] == "4.5.0"
     assert pkg["dependencies"]["zod"] == "4.6.6"
+    assert pkg["dependencies"]["undici"] == "^8.14.0"
     assert pkg["devDependencies"]["typescript"] == "5.9.3"
     assert pkg["devDependencies"]["@types/node"] == "24.10.1"
     assert pkg["engines"]["node"] == ">=22.18.0"
@@ -29,6 +30,8 @@ def test_lockfile_matches_package_json():
     pkgs = lock["packages"]
     assert pkgs["node_modules/@browserbasehq/stagehand"]["version"] == "4.5.0"
     assert pkgs[""]["dependencies"]["@browserbasehq/stagehand"] == "4.5.0"
+    assert pkgs["node_modules/undici"]["version"] == "8.14.0"
+    assert pkgs[""]["dependencies"]["undici"] == "^8.14.0"
 
 
 def test_demo_scripts_use_the_4_5_0_api():
@@ -75,6 +78,28 @@ def test_demo_scripts_build_before_running():
     assert pkg["scripts"]["demo:add-to-cart"] == "npm run build && node dist/demo-add-to-cart.js"
     tsconfig = json.loads((STAGEHAND / "tsconfig.json").read_text(encoding="utf-8"))
     assert tsconfig["compilerOptions"]["outDir"] == "dist"
+
+
+def test_ollama_client_carries_a_long_timeout():
+    # 2026-11-27: the observe call died at exactly 301s with
+    # HeadersTimeoutError. Node's fetch gives up waiting for response
+    # headers after 300s by default, and a thinking model on CPU takes
+    # longer than that to finish before Ollama sends anything back
+    # (stream:false means no headers arrive until the whole reply is
+    # ready). The client must run its fetch through an undici Agent
+    # with a raised timeout, fed from OLLAMA_TIMEOUT_MS (default 30
+    # minutes), or the same 300s wall kills every slow call.
+    client = (STAGEHAND / "src" / "ollama-client.ts").read_text(encoding="utf-8")
+    assert 'from "undici"' in client
+    assert "headersTimeout: timeoutMs" in client
+    assert "bodyTimeout: timeoutMs" in client
+    assert "dispatcher" in client
+    config = (STAGEHAND / "src" / "config.ts").read_text(encoding="utf-8")
+    assert "OLLAMA_TIMEOUT_MS" in config
+    assert "30 * 60 * 1000" in config
+    for demo in ("demo-find-price.ts", "demo-add-to-cart.ts"):
+        src = (STAGEHAND / "src" / demo).read_text(encoding="utf-8")
+        assert "OLLAMA_TIMEOUT_MS" in src
 
 
 def test_tsc_no_emit_passes():
