@@ -111,3 +111,16 @@ report subtotal $79.99, shipping $0.00 (free over $50), total
 $79.99. If a demo reports something else, the model misread the
 page. The scripts print the answer and leave the judgement to you;
 they do not assert.
+
+## Reports
+
+Every demo run writes one HTML report under `reports/` at the repo
+root, named `stagehand-<demo>-<timestamp>.html`. Open it in a
+browser. It holds the demo name, the model, the start and finish
+times, the expected answer next to the reported one, one row per step
+(navigate, observe, act, extract) with its time, and an outcome
+banner: matched, mismatched, or error. An extract step shows as
+incomplete when its fields come back blank, so an empty cart reads as
+an incomplete extract instead of empty values. The report records the
+run; it never fails it. The files are local only: `reports/` is
+gitignored.

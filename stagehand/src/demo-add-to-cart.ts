@@ -27,6 +27,7 @@ import { Stagehand, localBrowser } from "@browserbasehq/stagehand";
 import { z } from "zod";
 import { CHROME_PATH, OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_TIMEOUT_MS, SHOP_URL } from "./config.js";
 import { ollamaClient } from "./ollama-client.js";
+import { timeStep, writeReport, type ReportStep } from "./report.js";
 
 const cartSchema = z.object({
   subtotal: z.string().describe("The cart subtotal, exactly as shown, for example $79.99"),
@@ -36,6 +37,7 @@ const cartSchema = z.object({
 
 async function main(): Promise<void> {
   const started = Date.now();
+  const startedUtc = new Date();
   const browser = await localBrowser.launch({
     headless: false,
     ...(CHROME_PATH ? { executablePath: CHROME_PATH } : {}),
@@ -44,24 +46,65 @@ async function main(): Promise<void> {
     browser,
     model: ollamaClient(OLLAMA_MODEL, OLLAMA_BASE_URL, OLLAMA_TIMEOUT_MS),
   });
+  const steps: ReportStep[] = [];
+  let subtotal = "";
+  let shipping = "";
+  let total = "";
+  let runError: string | null = null;
   try {
     const page = await stagehand.browser.context.newPage();
     await stagehand.browser.context.setActivePage(page);
-    await page.goto(`${SHOP_URL}/login`);
-    await stagehand.act("type demo@shop.test into the email field");
-    await stagehand.act("type demo123 into the password field");
-    await stagehand.act("click the Log in button");
-    await page.goto(`${SHOP_URL}/products/wireless-headphones`);
-    await stagehand.act("click the Add to cart button");
-    await page.goto(`${SHOP_URL}/cart`);
-    const result = await stagehand.extract(
-      "the subtotal, shipping, and total shown on the cart page",
-      cartSchema,
+    await timeStep(steps, "navigate", `Open ${SHOP_URL}/login`, () =>
+      page.goto(`${SHOP_URL}/login`),
     );
-    console.log(`subtotal: ${result.data.subtotal}`);
-    console.log(`shipping: ${result.data.shipping}`);
-    console.log(`total: ${result.data.total}`);
+    await timeStep(steps, "act", "type demo@shop.test into the email field", () =>
+      stagehand.act("type demo@shop.test into the email field"),
+    );
+    await timeStep(steps, "act", "type demo123 into the password field", () =>
+      stagehand.act("type demo123 into the password field"),
+    );
+    await timeStep(steps, "act", "click the Log in button", () =>
+      stagehand.act("click the Log in button"),
+    );
+    await timeStep(steps, "navigate", `Open ${SHOP_URL}/products/wireless-headphones`, () =>
+      page.goto(`${SHOP_URL}/products/wireless-headphones`),
+    );
+    await timeStep(steps, "act", "click the Add to cart button", () =>
+      stagehand.act("click the Add to cart button"),
+    );
+    await timeStep(steps, "navigate", `Open ${SHOP_URL}/cart`, () =>
+      page.goto(`${SHOP_URL}/cart`),
+    );
+    const result = await timeStep(
+      steps,
+      "extract",
+      "the subtotal, shipping, and total shown on the cart page",
+      () =>
+        stagehand.extract(
+          "the subtotal, shipping, and total shown on the cart page",
+          cartSchema,
+        ),
+    );
+    subtotal = result.data.subtotal;
+    shipping = result.data.shipping;
+    total = result.data.total;
+    const blank = ["subtotal", "shipping", "total"].filter(
+      (field) => !result.data[field as "subtotal" | "shipping" | "total"],
+    );
+    if (blank.length > 0) {
+      // A blank extract is not a clean result: the step is incomplete,
+      // so the report shows it as such instead of empty values.
+      const extractStep = steps[steps.length - 1];
+      extractStep.status = "incomplete";
+      extractStep.note = `no values extracted for: ${blank.join(", ")}`;
+    }
+    console.log(`subtotal: ${subtotal}`);
+    console.log(`shipping: ${shipping}`);
+    console.log(`total: ${total}`);
     console.log(`seconds: ${Math.round((Date.now() - started) / 1000)}`);
+  } catch (error) {
+    runError = error instanceof Error ? error.message : String(error);
+    throw error;
   } finally {
     // stagehand.close() only ends the Stagehand session: it tells
     // the extension to shut down and releases the browser claim,
@@ -71,6 +114,38 @@ async function main(): Promise<void> {
     // then never exits.
     await stagehand.close();
     await browser.close();
+    // The report records the run; it never fails it. A failure to
+    // write it is printed, not thrown.
+    try {
+      const finishedUtc = new Date();
+      const outcome = runError
+        ? "error"
+        : subtotal === "$79.99" && shipping === "$0.00" && total === "$79.99"
+          ? "matched"
+          : "mismatched";
+      const path = writeReport({
+        tool: "stagehand",
+        demo: "demo-add-to-cart",
+        demoName: "Demo 2: add a product to the cart and report the total",
+        model: OLLAMA_MODEL,
+        startedUtc,
+        finishedUtc,
+        answers: [
+          { label: "subtotal", expected: "$79.99", actual: subtotal },
+          { label: "shipping", expected: "$0.00", actual: shipping },
+          { label: "total", expected: "$79.99", actual: total },
+        ],
+        outcome,
+        steps,
+        ...(runError ? { error: runError } : {}),
+      });
+      console.log(`report: ${path}`);
+    } catch (reportError) {
+      console.error(
+        "could not write run report:",
+        reportError instanceof Error ? reportError.message : String(reportError),
+      );
+    }
   }
 }
 

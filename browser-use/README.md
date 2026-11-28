@@ -87,3 +87,16 @@ report one Wireless Headphones, subtotal $79.99, shipping $0.00
 (free over $50), total $79.99. If a demo reports something else, the
 agent misread the page. The scripts print the answer and leave the
 judgement to you; they do not assert.
+
+## Reports
+
+Every demo run writes one HTML report under `reports/` at the repo
+root, named `browser-use-<demo>-<timestamp>.html`. Open it in a
+browser. It holds the demo name, the model, the start and finish
+times, the expected answer next to the reported one, one row for the
+agent run with its time and model-request count, and an outcome
+banner: matched, mismatched, or error. browser-use 1.0 runs Python
+cells and exposes no per-step breakdown, so the steps table carries
+one row for the whole agent run instead of one row per step. The
+report records the run; it never fails it. The files are local only:
+`reports/` is gitignored.

@@ -106,6 +106,17 @@ subtotal $79.99, shipping $0.00 (free over $50), total $79.99. If a
 demo reports something else, the model misread the page. The scripts
 print the answer and leave the judgement to you; they do not assert.
 
+## Reports
+
+Every demo run writes one HTML report under `reports/` at the repo
+root, named `<tool>-<demo>-<timestamp>.html`, for example
+`stagehand-demo-find-price-20261128-193000Z.html`. Open it in a
+browser. It holds the demo name, the model, the start and finish
+times, the expected answer next to the reported one, one row per step
+with its time, and an outcome banner: matched, mismatched, or error.
+The report records the run; it never fails it. The files are local
+only: `reports/` is gitignored, so nothing is committed.
+
 ## The model
 
 Both sides read `OLLAMA_MODEL`. browser-use defaults to `qwen3-vl:8b`;

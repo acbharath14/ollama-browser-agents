@@ -146,6 +146,39 @@ def test_demos_close_the_browser():
         assert text.index("stagehand.close()") < text.index("browser.close()"), name
 
 
+def test_report_builder_exports():
+    # The Stagehand builder mirrors browser-use/report.py: same
+    # sections, same outcome words, same inline CSS. No external
+    # files, no CDN, no scripts.
+    text = (STAGEHAND / "src" / "report.ts").read_text(encoding="utf-8")
+    assert "export function buildReportHtml" in text
+    assert "export function writeReport" in text
+    assert "export async function timeStep" in text
+    assert "export function reportsDir" in text
+    for word in ("matched", "mismatched", "error", "incomplete", "(not extracted)"):
+        assert word in text, word
+    assert "cdn" not in text
+    assert "https://" not in text
+    # The reports dir is resolved from the module file, never the cwd:
+    # the demos run from stagehand/dist/.
+    assert "import.meta.url" in text
+    assert "process.cwd()" not in text
+
+
+def test_demos_write_a_report():
+    # 2026-11-28: the demos printed their answer and wrote nothing,
+    # so a run could only be verified from a terminal paste. Each demo
+    # now writes one HTML report in its finally block, after the
+    # browser closes, and a failure to write it never fails the run.
+    for name in ("demo-find-price.ts", "demo-add-to-cart.ts"):
+        text = (STAGEHAND / "src" / name).read_text(encoding="utf-8")
+        assert 'from "./report.js"' in text, name
+        assert "timeStep(" in text, name
+        assert "writeReport(" in text, name
+        assert text.index("browser.close()") < text.index("writeReport("), name
+        assert "could not write run report" in text, name
+
+
 def test_tsc_no_emit_passes():
     node_modules = STAGEHAND / "node_modules"
     if not node_modules.is_dir():
